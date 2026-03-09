@@ -1,0 +1,29 @@
+# Query: ../components/Button
+# ContextLines: 1
+
+5 results - 5 files
+
+vocalguard_ai_health_screening_web_prototype_nhhfg8\src\screens\HistoryScreen.tsx:
+  2  import Card from '../components/Card';
+  3: import Button from '../components/ui/Button';
+  4  import RiskBadge from '../components/RiskBadge';
+
+vocalguard_ai_health_screening_web_prototype_nhhfg8\src\screens\HomeScreen.tsx:
+  1  import React from 'react';
+  2: import Button from '../components/ui/Button';
+  3  import Card from '../components/Card';
+
+vocalguard_ai_health_screening_web_prototype_nhhfg8\src\screens\ProfileScreen.tsx:
+  2  import Card from '../components/Card';
+  3: import Button from '../components/ui/Button';
+  4  import { UserCircle, Mail, Calendar, Globe, Lock, LogOut } from 'lucide-react';
+
+vocalguard_ai_health_screening_web_prototype_nhhfg8\src\screens\ResultsDashboardScreen.tsx:
+  4  import ProgressBar from '../components/ProgressBar';
+  5: import Button from '../components/ui/Button';
+  6  import Spinner from '../components/Spinner';
+
+vocalguard_ai_health_screening_web_prototype_nhhfg8\src\screens\VoiceInputScreen.tsx:
+  1  import React, { useRef } from 'react';
+  2: import Button from '../components/ui/Button';
+  3  import Card from '../components/Card';

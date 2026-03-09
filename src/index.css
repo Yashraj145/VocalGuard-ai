@@ -1,0 +1,26 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@400;500;600;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply bg-background text-text font-sans;
+  }
+}
+
+/* Fade-in animation for page transitions */
+.animate-fade-in {
+  animation: fade-in-up 0.6s ease-out forwards;
+}
+
+/* Specific styles for the waveform bars */
+.waveform-bar {
+  @apply w-2 h-full bg-primary rounded-full;
+  transform-origin: bottom;
+  animation: wave-bar-dark 1.2s infinite ease-in-out alternate;
+}
