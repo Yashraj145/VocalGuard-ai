@@ -9,7 +9,8 @@ import PrivacyNotice from './components/PrivacyNotice';
 import useAudioRecorder from './hooks/useAudioRecorder';
 import { analyzeVoice, VocalGuardAnalysisResponse } from './api/mockApi';
 import DesktopLayout from './layouts/DesktopLayout';
-import MobileHeader from './components/MobileHeader'; // Renamed Header to MobileHeader
+import MobileHeader from './components/MobileHeader';
+import GeminiChatbot from './components/GeminiChatbot';
 
 // Updated Tab type to reflect mobile bottom nav: Home, Record, Results, Profile
 type Tab = 'home' | 'record' | 'results' | 'profile';
@@ -120,6 +121,7 @@ const App: React.FC = () => {
         </main>
         <PrivacyNotice />
         <BottomNavBar activeTab={activeTab} setActiveTab={setActiveTab} onRecordClick={handleStartAssessment} />
+        <GeminiChatbot />
       </div>
     );
   }
@@ -128,8 +130,8 @@ const App: React.FC = () => {
   return (
     <DesktopLayout activeTab={activeTab} setActiveTab={setActiveTab}>
       {renderScreenContent()}
-      {/* History screen is rendered directly by DesktopLayout based on activeTab */}
       {activeTab === 'history' && <HistoryScreen onViewHistoryItem={handleViewHistoryItem} />}
+      <GeminiChatbot />
     </DesktopLayout>
   );
 };

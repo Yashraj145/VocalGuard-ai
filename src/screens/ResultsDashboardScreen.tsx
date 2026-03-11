@@ -4,8 +4,8 @@ import RiskBadge from '../components/ui/RiskBadge';
 import ProgressBar from '../components/ui/ProgressBar';
 import Button from '../components/ui/Button';
 import Spinner from '../components/ui/Spinner';
-import { VocalGuardAnalysisResponse, AnalysisResult } from '../api/mockApi';
-import { ChevronDown, ChevronUp, RefreshCcw, Save, Wind, Brain, Activity, HeartCrack } from 'lucide-react';
+import { VocalGuardAnalysisResponse, AnalysisResult, generateReport } from '../api/mockApi';
+import { ChevronDown, ChevronUp, RefreshCcw, Save, Download, Sparkles, Wind, Brain, Activity, HeartCrack } from 'lucide-react';
 import { twMerge } from 'tailwind-merge';
 
 interface ResultsDashboardScreenProps {
@@ -19,7 +19,7 @@ interface ResultsDashboardScreenProps {
 
 // Define a type for the conditions to iterate over them
 interface VocalGuardCondition {
-  key: keyof Omit<VocalGuardAnalysisResponse, 'features_used'>;
+  key: keyof Omit<VocalGuardAnalysisResponse, 'features_used' | 'ai_explanation'>;
   title: string;
   icon: React.ElementType; // For Lucide icons
 }
@@ -39,9 +39,36 @@ const ResultsDashboardScreen: React.FC<ResultsDashboardScreenProps> = ({
   isMobile,
 }) => {
   const [expandedFeatures, setExpandedFeatures] = useState<Record<string, boolean>>({});
+  const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
+  const [pdfDownloaded, setPdfDownloaded] = useState(false);
 
   const toggleFeatures = (key: string) => {
     setExpandedFeatures(prev => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const handleSaveReport = async () => {
+    if (!analysisResults || isGeneratingPdf) return;
+
+    setIsGeneratingPdf(true);
+    setPdfDownloaded(false);
+    try {
+      const pdfBlob = await generateReport(analysisResults);
+      const url = URL.createObjectURL(pdfBlob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'VocalGuard_Report.pdf';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      setPdfDownloaded(true);
+      setTimeout(() => setPdfDownloaded(false), 3000);
+    } catch (err) {
+      console.error('PDF generation failed:', err);
+      alert('Failed to generate report. Make sure the backend server is running.');
+    } finally {
+      setIsGeneratingPdf(false);
+    }
   };
 
   if (isAnalyzing) {
@@ -133,12 +160,40 @@ const ResultsDashboardScreen: React.FC<ResultsDashboardScreenProps> = ({
         })}
       </div>
 
+      {/* AI Health Insight Section */}
+      {analysisResults.ai_explanation && (
+        <Card className="w-full max-w-4xl mt-8 relative overflow-hidden">
+          <div className="absolute left-0 top-0 bottom-0 w-1 bg-gradient-to-b from-primary to-purple-400" />
+          <div className="pl-4">
+            <div className="flex items-center gap-2 mb-3">
+              <Sparkles className="text-primary" size={22} />
+              <h3 className="text-xl font-bold text-text">AI Health Insight</h3>
+              <span className="text-xs bg-primary/20 text-primary px-2 py-0.5 rounded-full font-medium">Powered by Gemini</span>
+            </div>
+            <div className="text-textSecondary text-sm leading-relaxed whitespace-pre-line">
+              {analysisResults.ai_explanation}
+            </div>
+          </div>
+        </Card>
+      )}
+
       <div className="mt-10 flex flex-col sm:flex-row gap-4 w-full max-w-md">
         <Button onClick={onStartNewAssessment} className="flex-1 py-3">
           <RefreshCcw className="mr-2" /> Repeat Assessment
         </Button>
-        <Button variant="secondary" className="flex-1 py-3">
-          <Save className="mr-2" /> Save Report
+        <Button
+          variant="secondary"
+          className="flex-1 py-3"
+          onClick={handleSaveReport}
+          disabled={isGeneratingPdf}
+        >
+          {isGeneratingPdf ? (
+            <><Spinner size="sm" /> Generating...</>
+          ) : pdfDownloaded ? (
+            <><Download className="mr-2" /> Downloaded!</>
+          ) : (
+            <><Save className="mr-2" /> Save Report</>
+          )}
         </Button>
       </div>
     </div>
@@ -146,3 +201,4 @@ const ResultsDashboardScreen: React.FC<ResultsDashboardScreenProps> = ({
 };
 
 export default ResultsDashboardScreen;
+
