@@ -1,82 +1,114 @@
-import React from 'react';
-import { Mic, Square, Play, Pause } from 'lucide-react';
+import React, { useRef } from 'react';
+import { Mic, Square, UploadCloud, Loader2 } from 'lucide-react';
 import { twMerge } from 'tailwind-merge';
+import useAudioRecorder from '../hooks/useAudioRecorder';
+import { formatTime } from '../utils/timeUtils';
+import { toast } from 'react-hot-toast';
+
 
 interface VoiceRecorderInputProps {
-  isRecording: boolean;
-  recordingTime: number;
-  startRecording: () => void;
-  stopRecording: () => void;
-  audioBlob: Blob | null;
-  isMobile: boolean; // New prop
+  onSubmit: (audioData: File | Blob) => Promise<void>;
+  isAnalyzing: boolean;
+  analysisProgress: number;
+  uploadedFile: File | null;
+  setUploadedFile: (file: File | null) => void;
 }
 
 const VoiceRecorderInput: React.FC<VoiceRecorderInputProps> = ({
-  isRecording,
-  recordingTime,
-  startRecording,
-  stopRecording,
-  audioBlob,
-  isMobile,
+  onSubmit,
+  isAnalyzing,
+  analysisProgress,
+  uploadedFile,
+  setUploadedFile,
 }) => {
-  const formatTime = (seconds: number) => {
-    const minutes = Math.floor(seconds / 60);
-    const remainingSeconds = seconds % 60;
-    return `${minutes.toString().padStart(2, '0')}:${remainingSeconds.toString().padStart(2, '0')}`;
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const { isRecording, audioBlob, recordingTime, startRecording, stopRecording, resetRecording } = useAudioRecorder();
+
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (file.size > 10 * 1024 * 1024) {
+        toast.error("File is too large (max 10MB)");
+        return;
+      }
+      setUploadedFile(file);
+      resetRecording();
+    }
   };
 
-  const renderWaveform = () => (
-    <div className="flex items-end h-16 gap-1 overflow-hidden">
-      {Array.from({ length: 20 }).map((_, i) => (
-        <div
-          key={i}
-          className="waveform-bar"
-          style={{ animationDelay: `${i * 0.05}s` }}
-        ></div>
-      ))}
-    </div>
-  );
+  const handleStartAnalysis = () => {
+    if (uploadedFile) {
+      onSubmit(uploadedFile);
+    } else if (audioBlob) {
+      onSubmit(audioBlob);
+    }
+  };
+
+
+
+  if (isAnalyzing) {
+    return (
+      <div className="flex flex-col items-center justify-center w-full max-w-sm p-8 bg-surface border border-gray-800 rounded-3xl shadow-xl">
+        <Loader2 className="w-12 h-12 text-primary animate-spin mb-4" />
+        <h3 className="text-xl font-bold mb-2">Analyzing Audio...</h3>
+        <div className="w-full bg-gray-800 rounded-full h-3 mb-2 overflow-hidden">
+          <div className="bg-primary h-3 rounded-full transition-all duration-300" style={{ width: `${analysisProgress}%` }}></div>
+        </div>
+        <p className="text-gray-400 text-sm">{Math.round(analysisProgress)}%</p>
+      </div>
+    );
+  }
 
   return (
-    <div className={twMerge(
-      "flex flex-col items-center justify-center w-full",
-      isMobile ? "min-h-[250px]" : "min-h-[200px]"
-    )}>
-      {isMobile && (
-        <div className="absolute top-4 left-0 right-0 flex justify-center items-center gap-4 text-textSecondary text-lg font-medium">
-          {isRecording && renderWaveform()}
-          <span>{formatTime(recordingTime)}</span>
-          {!isRecording && audioBlob && <span className="text-sm text-success">Recorded</span>}
-        </div>
-      )}
-
-      <div className={twMerge(
-        "relative flex items-center justify-center rounded-full transition-all duration-300 ease-in-out",
-        isMobile ? "w-40 h-40" : "w-32 h-32", // Smaller for desktop
-        isRecording ? "bg-error animate-pulse-dark" : "bg-primary hover:scale-105 active:scale-95"
-      )}>
-        <button
+    <div className="flex flex-col items-center justify-center w-full max-w-sm p-8 bg-surface border border-gray-800 rounded-3xl shadow-xl">
+      <div className="flex items-center space-x-4 mb-8 w-full justify-center">
+        <button 
           onClick={isRecording ? stopRecording : startRecording}
-          className="w-full h-full flex items-center justify-center text-white focus:outline-none"
-          aria-label={isRecording ? "Stop recording" : "Start recording"}
-        >
-          {isRecording ? (
-            <Square size={isMobile ? 48 : 36} fill="currentColor" />
-          ) : (
-            <Mic size={isMobile ? 48 : 36} />
+          className={twMerge(
+            "w-24 h-24 rounded-full flex flex-col items-center justify-center transition-all",
+            isRecording 
+              ? "bg-red-500/20 text-red-500 border-2 border-red-500 animate-pulse" 
+              : audioBlob 
+                ? "bg-green-500/20 text-green-500 border-2 border-green-500" 
+                : "bg-primary/20 text-primary border-2 border-primary hover:bg-primary hover:text-white"
           )}
+        >
+          {isRecording ? <Square fill="currentColor" className="w-8 h-8" /> : <Mic className="w-8 h-8" />}
+          <span className="text-xs font-bold mt-1">{isRecording ? formatTime(recordingTime) : audioBlob ? "Recorded" : "Record"}</span>
         </button>
+
+        <div className="text-gray-500 text-sm font-medium">OR</div>
+
+        <button 
+          onClick={() => fileInputRef.current?.click()}
+          className={twMerge(
+            "w-24 h-24 rounded-full flex flex-col items-center justify-center transition-all border-2 border-dashed",
+            uploadedFile 
+              ? "bg-blue-500/20 text-blue-500 border-blue-500" 
+              : "bg-gray-800 border-gray-600 text-gray-400 hover:bg-gray-700 hover:text-white"
+          )}
+        >
+          <UploadCloud className="w-8 h-8 mb-1" />
+          <span className="text-xs font-bold text-center px-1" style={{ wordBreak: 'break-all' }}>
+            {uploadedFile ? uploadedFile.name.substring(0, 8) + '...' : "Upload"}
+          </span>
+        </button>
+        <input 
+          type="file" 
+          ref={fileInputRef} 
+          className="hidden" 
+          accept="audio/*" 
+          onChange={handleFileUpload} 
+        />
       </div>
 
-      {!isMobile && (
-        <div className="mt-6 flex flex-col items-center gap-2">
-          <p className="text-textSecondary text-lg font-medium">
-            {isRecording ? "Recording..." : audioBlob ? "Ready for Analysis" : "Tap to Record"}
-          </p>
-          <span className="text-textSecondary text-sm">{formatTime(recordingTime)}</span>
-          {isRecording && renderWaveform()}
-        </div>
-      )}
+      <button 
+        onClick={handleStartAnalysis}
+        disabled={!audioBlob && !uploadedFile}
+        className="w-full py-4 rounded-xl font-bold transition-all disabled:bg-gray-800 disabled:text-gray-500 bg-primary hover:bg-primary-hover text-white shadow-lg shadow-primary/20 disabled:shadow-none"
+      >
+        Analyze Audio
+      </button>
     </div>
   );
 };

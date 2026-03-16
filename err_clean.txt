@@ -1,2 +1,0 @@
-Could not resolve "../components/ProgressBar" from "src/screens/VoiceInputScreen.tsx"
-file: C:/vocal guard/vocalguard_ai_health_screening_web_prototype_nhhfg8/src/screens/VoiceInputScreen.tsx

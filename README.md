@@ -1,215 +1,137 @@
-# 🎙️ VocalGuard AI — Voice-Based Health Screening
+# 🎙️🛡️ VocalGuard AI
+
+**Your Voice, Your Health's First Line of Defense**
+
+An AI-powered health screening platform that analyzes voice recordings to assess risks for neurological and mental health conditions in real-time, leveraging clinical datasets and advanced audio processing.
 
 <div align="center">
-
-**AI-powered voice analysis for early detection of COPD, Anxiety, Parkinson's, and Depression**
-
-Built with React + FastAPI + Google Gemini AI
 
 [![Google Technology](https://img.shields.io/badge/Google_Tech-Gemini_AI-4285F4?logo=google&logoColor=white)](https://ai.google.dev/)
 [![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=white)](https://react.dev/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-Python-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
-[![TailwindCSS](https://img.shields.io/badge/TailwindCSS-3-06B6D4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
+[![Librosa](https://img.shields.io/badge/Audio-Librosa-FF6F00?logo=python&logoColor=white)](https://librosa.org/)
 
 </div>
 
 ---
 
-## 📋 Overview
+## 🌟 Overview
 
-VocalGuard is an AI-powered web application that screens for potential health conditions by analyzing voice recordings. Users can record or upload audio, and the system extracts acoustic features (MFCC, pitch, jitter, shimmer, energy) using **Librosa** to assess risk levels for:
+VocalGuard transforms a simple 15-second voice recording into actionable health insights. Built on cutting-edge machine learning and authentic clinical datasets, our platform democratizes early disease detection through robust voice biomarker analysis and conversational AI.
 
-- 🫁 **COPD** — Chronic Obstructive Pulmonary Disease
-- 🧠 **Anxiety** — Generalized Anxiety Indicators
-- 🏃 **Parkinson's Disease** — Motor Speech Indicators
-- 💔 **Depression** — Mood-Related Voice Patterns
+## ✨ Key Features
 
-### 🔗 Google Technology Integration
+- **🎯 Real-Time AI Inference**: Live risk probabilities utilizing trained ML models (Random Forest, SVM, XGBoost) directly assessing `.joblib` pipelines.
+- **🛡️ Advanced Audio Preprocessing**: High-pass filtering, spectral noise reduction, and pre-emphasis ensuring clinical-grade SNR (Signal-to-Noise Ratio) quality validation before extraction.
+- **🔬 23-Feature Extraction**: Utilizing `librosa` to extract MFCCs, pitch metrics (jitter, shimmer), and energy variation directly from user audio.
+- **🤖 Google Gemini AI Integration**:
+  - **Health Insight Generator**: Translates complex bio-acoustic risk data into clear, natural language explanations.
+  - **Floating Health Chatbot**: Interactive widget for real-time user questions, powered by `gemini-2.0-flash-lite`.
+- **📊 Interactive Dashboard**: Visual health trends over time via `Recharts`, daily vocal hygiene tips, and PDF report generation.
+- **🔒 Secure Architecture**: Complete JWT authentication with solid `bcrypt` hashing, React Router protected routes, and strict SQLite data persistence mode.
 
-VocalGuard uses **Google Gemini AI** (`gemini-2.0-flash-lite`) in two distinct ways:
+## 🏥 Supported Health Conditions
 
-1. **AI Health Insight** — After analysis, Gemini generates a natural-language explanation of the results, covering what the risk levels mean, possible voice indicators, lifestyle advice, and when to consult a doctor.
-2. **AI Health Chatbot** — A floating chatbot widget powered by Gemini lets users ask follow-up health questions in real-time.
-
----
-
-## ✨ Features
-
-| Feature | Description |
-|---------|-------------|
-| 🎤 **Voice Recording** | Record directly from microphone with live timer |
-| 📁 **File Upload** | Upload existing audio files for analysis |
-| 📊 **Risk Dashboard** | 4-condition risk assessment with confidence scores |
-| 🤖 **AI Health Insight** | Gemini-generated explanation of results |
-| 💬 **AI Chatbot** | Floating Gemini-powered health assistant |
-| 📄 **PDF Report** | Download branded health report as PDF |
-| 📱 **Responsive Design** | Mobile + Desktop layouts with dark theme |
-| 🔒 **Privacy First** | No voice data stored; processed locally |
+Trained exclusively on validated real-world clinical datasets (e.g., UCI Parkinson, EATD-Corpus, Istanbul Speech Dataset), VocalGuard assesses risks for:
+1. **🧠 Parkinson's Disease (Neurological)**: Motor speech and coordination indicators.
+2. **💔 Depression (Mental Health)**: Mood-related acoustic variations and flat affect parameters.
+3. **🗣️ Speech Disorders (Vocal Track)**: General phonetic and vocal tract irregularities.
 
 ---
 
-## 🏗️ Tech Stack
+## 🏗️ Technical Architecture
 
-### Frontend
-- **React 18** + TypeScript
-- **Vite** — Build tool
-- **TailwindCSS 3** — Custom dark healthcare-tech theme
-- **Lucide React** — Icon library
-
-### Backend
-- **Python FastAPI** — REST API
-- **Librosa** — Audio feature extraction (MFCC, pitch, jitter, shimmer, energy)
-- **Google Gemini AI** (`google-genai` SDK) — AI explanations + chatbot
-- **ReportLab** — PDF report generation
-- **FFmpeg** — Audio format conversion
-
----
-
-## 📁 Project Structure
-
-```
+```text
 VocalGuard/
 ├── backend/
-│   ├── main.py              # FastAPI server (all endpoints)
-│   ├── .env                 # Gemini API key (not committed)
-│   └── .gitignore           # Excludes .env, venv/, __pycache__/
+│   ├── app/
+│   │   ├── api/             # FastAPI REST Endpoints (Auth, Inference, Reports)
+│   │   ├── ml/              # Librosa Extraction, Audio Preprocessing, Model Inference
+│   │   └── database/        # SQLite schemas & persistence functions
+│   ├── tests/               # Pytest coverage for routes and ML
+│   └── main.py              # Application Entry Point
 │
-├── src/
-│   ├── api/
-│   │   └── mockApi.ts       # API functions (analyzeVoice, generateReport, chatWithGemini)
-│   ├── components/
-│   │   ├── GeminiChatbot.tsx # Floating AI chatbot widget
-│   │   ├── VoiceRecorderInput.tsx
-│   │   ├── SideNavBar.tsx
-│   │   ├── BottomNavBar.tsx
-│   │   ├── PrivacyNotice.tsx
-│   │   └── ui/              # Reusable UI components (Button, Card, ProgressBar, RiskBadge, Spinner)
-│   ├── screens/
-│   │   ├── HomeScreen.tsx
-│   │   ├── VoiceInputScreen.tsx
-│   │   ├── ResultsDashboardScreen.tsx
-│   │   ├── HistoryScreen.tsx
-│   │   └── ProfileScreen.tsx
-│   ├── hooks/
-│   │   └── useAudioRecorder.ts  # Custom hook for microphone recording
-│   ├── layouts/
-│   │   └── DesktopLayout.tsx
-│   └── App.tsx              # Root component with routing + state
-│
-├── tailwind.config.js       # Custom theme (dark healthcare colors)
-├── package.json
-└── README.md
+├── frontend (src)/
+│   ├── components/          # Reusable UI elements (GeminiChatbot, NavBars, RiskBadge)
+│   ├── pages/               # Protected React-Router screens (Dashboard, Profile)
+│   ├── services/            # API Clients (axios wrapper)
+│   ├── utils/               # Shared utilities (timeUtils, audio context)
+│   └── __tests__/           # Vitest and RTL component tests
 ```
+
+### 🧠 Tech Stack
+**Frontend**: React 18, Vite, TailwindCSS 3 (Dark healthcare theme), Zustand (State), React-hot-toast, Recharts.
+**Backend**: Python FastAPI, Uvicorn, SQLite, bcrypt, PyJWT, python-dotenv.
+**AI/ML**: Scikit-Learn, Librosa, NumPy, Google `google-genai` SDK.
 
 ---
 
-## 🚀 Getting Started
+## 🚀 Quick Start & Installation
 
 ### Prerequisites
-
-- **Node.js** 18+ and npm
-- **Python** 3.10+
-- **FFmpeg** installed and in PATH
-- **Google Gemini API Key** — Get one at [Google AI Studio](https://aistudio.google.com/apikey)
+- Node.js 18+ and npm
+- Python 3.10+
+- FFmpeg (Installed and configured in PATH)
+- Google Gemini API Key
 
 ### 1. Clone the Repository
-
 ```bash
-git clone https://github.com/Yashraj145/VocalGuard-ai.git
-cd VocalGuard-ai
+git clone https://github.com/yourusername/vocalguard.git
+cd vocalguard
 ```
 
-### 2. Setup Frontend
-
+### 2. Frontend Setup
 ```bash
+cd vocalguard_ai_health_screening_web_prototype_nhhfg8
 npm install
 npm run dev
 ```
+*Frontend runs locally on `http://localhost:5173`.*
 
-Frontend will run at `http://localhost:5173`
-
-### 3. Setup Backend
-
+### 3. Backend Setup
 ```bash
-cd backend
+cd vocalguard_ai_health_screening_web_prototype_nhhfg8/backend
 python -m venv venv
 
-# Windows
+# Activate (Windows)
 venv\Scripts\activate
-
-# macOS/Linux
+# Activate (Mac/Linux)
 source venv/bin/activate
 
-pip install fastapi uvicorn librosa numpy python-dotenv google-genai reportlab
+pip install -r requirements.txt
 ```
 
-### 4. Configure Environment
-
-Create `backend/.env`:
-
+### 4. Environment Variables
+Create a `.env` file in the `backend/` directory:
 ```env
 GEMINI_API_KEY=your_gemini_api_key_here
+SECRET_KEY=your_jwt_secret_key
+ALGORITHM=HS256
+ACCESS_TOKEN_EXPIRE_MINUTES=30
 ```
 
-### 5. Start Backend Server
-
+### 5. Launch Backend Server
 ```bash
-cd backend
-uvicorn main:app --reload
+uvicorn main:app --port 8000 --reload
 ```
-
-Backend will run at `http://127.0.0.1:8000`
-
----
-
-## 🔌 API Endpoints
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `POST` | `/analyze` | Upload audio file → Returns risk assessment + AI explanation |
-| `POST` | `/generate-report` | Send results JSON → Returns branded PDF report |
-| `POST` | `/chat` | Send message → Returns Gemini AI health assistant reply |
-
-### API Documentation
-
-Visit `http://127.0.0.1:8000/docs` for the interactive Swagger UI.
+*Backend runs locally on `http://127.0.0.1:8000`. Full API documentation available at `/docs`.*
 
 ---
 
-## 🎨 UI Design
+## 📈 Recent Major Updates
 
-- **Dark Healthcare-Tech Theme** with custom color palette
-- **Responsive** — Mobile bottom nav + Desktop sidebar
-- **Glassmorphism** card effects with subtle shadows
-- **Micro-animations** — Pulse recording button, waveform bars, fade-in transitions
-- **Custom fonts** — Inter + Poppins
-
----
-
-## 📄 PDF Report
-
-The generated PDF includes:
-- 🟣 Branded header with VocalGuard logo
-- 📅 Date and timestamp
-- 🚦 Color-coded risk levels (Green/Amber/Red)
-- 📊 Confidence scores for each condition
-- 🤖 AI Health Insight section (Gemini-generated)
-- ⚠️ Medical disclaimer
+- **Real Clinical Datasets**: Deprecated synthetic heuristic generation; entirely migrated to pre-trained sklearn models trained on verified datasets.
+- **Production-Grade Audio Pipeline**: Replaced basic wav processing with SNR validation, spectral gating, and noise reduction blocks to mitigate poor consumer microphone quality.
+- **Secure Auth Migration**: Resolved critical registration 500 errors by migrating to explicit `bcrypt` implementations.
+- **Memory Optimization**: Squashed massive browser memory leaks tied to `URL.createObjectURL` retention spans in the Voice Component.
+- **Testing Suites**: Introduced foundational E2E and Unit testing via Pytest (backend) and Vitest (frontend) for CI/CD readiness.
+- **Complete UI/UX Overhaul**: Eliminated intrusive native alerts in favor of toast notifications, removed orphaned redundant code ("screens" folder), and stabilized routing with Error Boundaries.
 
 ---
 
-## ⚠️ Disclaimer
+## ⚠️ Medical Disclaimer
 
-> **VocalGuard is a prototype and is NOT a medical diagnostic tool.** The risk assessments are generated for demonstration purposes. Always consult a qualified healthcare professional for medical advice, diagnosis, or treatment.
-
----
-
-## 👥 Team
-
-Built for the **Google Hackathon** 🏆
+> **VocalGuard is an AI prototype intended primarily for educational, research, and hackathon demonstration purposes. It is NOT a certified medical diagnostic tool.** The health risk scores and AI insights do not substitute for professional medical advice, diagnosis, or treatment. Always consult a qualified healthcare provider for clinical concerns.
 
 ---
-
-## 📜 License
-
-This project is for educational and hackathon purposes.
+*Built with ❤️ by Team VocalGuard*

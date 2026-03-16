@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { chatWithGemini } from '../api/mockApi';
+import { apiClient } from '../services/apiClient';
 import { MessageCircle, X, Send, Bot, User } from 'lucide-react';
 
 interface ChatMessage {
@@ -37,8 +37,8 @@ const GeminiChatbot: React.FC = () => {
         setIsLoading(true);
 
         try {
-            const reply = await chatWithGemini(trimmed);
-            setMessages(prev => [...prev, { role: 'assistant', content: reply }]);
+            const response = await apiClient.post('/chat/', { message: trimmed });
+            setMessages(prev => [...prev, { role: 'assistant', content: response.data.reply }]);
         } catch {
             setMessages(prev => [...prev, { role: 'assistant', content: 'Sorry, I couldn\'t connect. Please try again.' }]);
         } finally {
