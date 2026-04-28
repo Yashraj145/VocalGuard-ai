@@ -1,7 +1,7 @@
 import json
 import traceback
 import numpy as np
-from fastapi import APIRouter, Depends, UploadFile, File, HTTPException
+from fastapi import APIRouter, Depends, UploadFile, File, Form, HTTPException
 from fastapi.responses import StreamingResponse
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -10,15 +10,23 @@ from datetime import datetime
 from reportlab.lib.pagesizes import letter
 from reportlab.lib.colors import HexColor
 from reportlab.pdfgen import canvas
+from typing import Optional
 
 from app.database.db import get_db
-from app.database.schemas import AnalysisCreate, AnalysisResponse
+from app.database.schemas import AnalysisResponse
 from app.models.user_model import User
 from app.models.analysis_model import Analysis
 from app.auth.auth_service import get_current_user
 from app.ml.feature_extractor import extract_features
 from app.ml.inference.predictor import predict_from_audio
 from app.ml.audio_preprocessing import AudioValidationError
+from app.ml.fairness_engine import (
+    run_counterfactual_test,
+    compute_feature_attribution,
+    generate_fairness_certificate,
+    simulate_demographic_prediction,
+    DEMOGRAPHIC_PROFILES,
+)
 from app.services.gemini_service import generate_ai_explanation
 
 router = APIRouter(prefix="/api/analysis", tags=["Analysis"])
@@ -34,6 +42,9 @@ def score_to_level(score: float) -> str:
 @router.post("/", response_model=AnalysisResponse)
 async def analyze_voice(
     file: UploadFile = File(...),
+    age_group: Optional[str] = Form(None),
+    gender: Optional[str] = Form(None),
+    accent_region: Optional[str] = Form(None),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
@@ -59,6 +70,38 @@ async def analyze_voice(
                 "speech_disorder_score": 0.1,
             }
         
+        # === FAIRNESS ENGINE ===
+        # Build demographic sidecar (never influences prediction)
+        demographic_metadata = {}
+        if age_group:
+            demographic_metadata["age_group"] = age_group
+        if gender:
+            demographic_metadata["gender"] = gender
+        if accent_region:
+            demographic_metadata["accent_region"] = accent_region
+
+        # Run counterfactual bias test
+        fairness_data = {}
+        fairness_certificate = {}
+        fairness_score_val = 0.0
+
+        if len(audio_samples) > 0:
+            fairness_data = await run_in_threadpool(
+                run_counterfactual_test, y, predict_from_audio
+            )
+            
+            # Compute feature attribution for XAI
+            feature_attributions = compute_feature_attribution(features)
+            
+            # Generate the fairness certificate
+            fairness_certificate = generate_fairness_certificate(
+                original_scores=scores,
+                fairness_data=fairness_data,
+                feature_attributions=feature_attributions,
+                demographic_metadata=demographic_metadata,
+            )
+            fairness_score_val = fairness_data.get("aggregate", {}).get("fairness_score", 0.0)
+
         # Merge quality metrics into features for storage
         features["quality"] = quality_metrics
         
@@ -68,7 +111,13 @@ async def analyze_voice(
             "Depression": {"level": score_to_level(scores["depression_score"]), "score": scores["depression_score"]},
             "Speech Disorder": {"level": score_to_level(scores["speech_disorder_score"]), "score": scores["speech_disorder_score"]},
         }
-        ai_explanation = await run_in_threadpool(generate_ai_explanation, risks_for_ai)
+        ai_explanation = await run_in_threadpool(
+            generate_ai_explanation,
+            risks_for_ai,
+            feature_attributions=feature_attributions if len(audio_samples) > 0 else None,
+            fairness_score=fairness_score_val,
+            bias_flags=fairness_data.get("aggregate", {}).get("bias_flags", []) if fairness_data else [],
+        )
         
         db_analysis = Analysis(
             user_id=current_user.id,
@@ -77,7 +126,11 @@ async def analyze_voice(
             depression_score=scores["depression_score"],
             speech_disorder_score=scores["speech_disorder_score"],
             features_json=json.dumps(features),
-            ai_explanation=ai_explanation
+            ai_explanation=ai_explanation,
+            fairness_score=fairness_score_val,
+            fairness_certificate_json=json.dumps(fairness_certificate) if fairness_certificate else None,
+            counterfactual_results_json=json.dumps(fairness_data) if fairness_data else None,
+            demographic_metadata_json=json.dumps(demographic_metadata) if demographic_metadata else None,
         )
         
         db.add(db_analysis)
@@ -91,6 +144,17 @@ async def analyze_voice(
     except Exception as e:
         traceback.print_exc()
         raise HTTPException(status_code=500, detail=f"Analysis failed: {str(e)}")
+
+
+@router.get("/fairness-profiles")
+async def get_fairness_profiles(
+    current_user: User = Depends(get_current_user),
+):
+    """Return the available demographic profiles for the What-If simulator."""
+    return {
+        key: {"label": config["label"]}
+        for key, config in DEMOGRAPHIC_PROFILES.items()
+    }
 
 
 def generate_pdf_report(analysis) -> BytesIO:
@@ -153,7 +217,39 @@ def generate_pdf_report(analysis) -> BytesIO:
 
         y -= 25
 
-    y -= 10
+    # Fairness Section
+    y -= 20
+    c.setFont("Helvetica-Bold", 16)
+    c.setFillColor(dark)
+    c.drawString(50, y, "Fairness & Bias Assessment")
+    y -= 5
+    c.setStrokeColor(HexColor("#10b981"))
+    c.setLineWidth(2)
+    c.line(50, y, 320, y)
+    y -= 25
+
+    fairness_score = analysis.fairness_score or 0.0
+    fairness_level = "High" if fairness_score >= 0.9 else "Moderate" if fairness_score >= 0.7 else "Low"
+    fairness_color = {
+        "High": HexColor("#22c55e"),
+        "Moderate": HexColor("#f59e0b"),
+        "Low": HexColor("#ef4444"),
+    }.get(fairness_level, gray)
+
+    c.setFont("Helvetica-Bold", 12)
+    c.setFillColor(dark)
+    c.drawString(50, y, "Fairness Score:")
+    c.setFillColor(fairness_color)
+    c.drawString(200, y, f"{fairness_score:.1%} ({fairness_level})")
+    y -= 20
+
+    c.setFont("Helvetica", 10)
+    c.setFillColor(gray)
+    c.drawString(50, y, "This score measures demographic independence of the prediction.")
+    y -= 15
+    c.drawString(50, y, "A score above 90% indicates low demographic bias in the model output.")
+
+    y -= 30
     c.setFont("Helvetica-Bold", 16)
     c.setFillColor(dark)
     c.drawString(50, y, "AI Health Insight")
@@ -188,7 +284,7 @@ def generate_pdf_report(analysis) -> BytesIO:
 
     c.setFont("Helvetica", 8)
     c.setFillColor(light_gray)
-    c.drawString(50, 40, "VocalGuard AI Health Screening Prototype | For informational purposes only")
+    c.drawString(50, 40, "VocalGuard AI Health Screening Prototype | For clinician review, not autonomous diagnosis")
     c.drawRightString(width - 50, 40, f"Page 1")
 
     c.save()

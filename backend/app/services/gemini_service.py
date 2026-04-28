@@ -8,6 +8,29 @@ load_dotenv()
 GEMINI_MODEL = "gemini-2.5-flash"
 _gemini_client = None
 
+# Scoped clinical co-pilot prompt that ties directly to the fairness narrative
+GEMINI_EXPLANATION_PROMPT = """
+You are a clinical AI assistant explaining a voice health screening result to a doctor.
+
+The patient's risk scores are:
+{risk_details}
+
+The top contributing acoustic features (from feature attribution analysis) are:
+{shap_features}
+
+The fairness score for this prediction is {fairness_score:.2f}.
+Bias flags raised: {bias_flags}
+
+Write a clear, professional explanation covering:
+1. What the risk scores mean clinically.
+2. Which specific acoustic features drove the prediction (pathology markers only).
+3. Whether the clinician should trust this result or seek a second opinion based on the fairness score.
+
+Do NOT mention demographics like age, gender, or accent as reasons for the risk score.
+Keep the response concise (4-6 sentences). This is a decision support tool, not a diagnosis.
+"""
+
+
 def _get_client():
     global _gemini_client
     if _gemini_client is None:
@@ -17,25 +40,46 @@ def _get_client():
         _gemini_client = genai.Client(api_key=api_key)
     return _gemini_client
 
-def generate_ai_explanation(risks: dict) -> str:
-    """Use Gemini to generate a natural-language explanation of the screening results."""
-    parkinson_level = risks.get("Parkinson's", {}).get("level", "Unknown")
-    depression_level = risks.get("Depression", {}).get("level", "Unknown")
-    speech_level = risks.get("Speech Disorder", {}).get("level", "Unknown")
 
-    prompt = (
-        "You are an AI health assistant analyzing voice-based screening results.\n\n"
-        "Explain the following results clearly for a general user.\n\n"
-        f"Parkinson's Risk: {parkinson_level}\n"
-        f"Depression Risk: {depression_level}\n"
-        f"Speech Disorder Risk: {speech_level}\n\n"
-        "Explain:\n"
-        "- What these results mean\n"
-        "- Possible voice indicators\n"
-        "- Simple lifestyle advice\n"
-        "- When to consult a doctor\n"
+def generate_ai_explanation(
+    risks: dict,
+    feature_attributions: list[dict] | None = None,
+    fairness_score: float = 0.0,
+    bias_flags: list[str] | None = None,
+) -> str:
+    """
+    Use Gemini to generate a clinically-scoped explanation of the screening results.
+    Now includes fairness context and feature attribution data.
+    """
+    # Build human-readable risk details
+    risk_lines = []
+    for condition, info in risks.items():
+        level = info.get("level", "Unknown")
+        score = info.get("score", 0.0)
+        risk_lines.append(f"  - {condition}: {level} ({score:.1%})")
+    risk_details = "\n".join(risk_lines)
+
+    # Build SHAP/attribution feature list
+    if feature_attributions:
+        shap_lines = []
+        for f in feature_attributions[:5]:
+            category = f.get("category", "unknown").upper()
+            shap_lines.append(
+                f"  - {f['feature']}: attribution={f['attribution']:.2f} [{category}]"
+            )
+        shap_features = "\n".join(shap_lines)
+    else:
+        shap_features = "  (Feature attribution data not available)"
+
+    flags_str = ", ".join(bias_flags) if bias_flags else "None"
+
+    prompt = GEMINI_EXPLANATION_PROMPT.format(
+        risk_details=risk_details,
+        shap_features=shap_features,
+        fairness_score=fairness_score,
+        bias_flags=flags_str,
     )
-    
+
     for attempt in range(3):
         try:
             response = _get_client().models.generate_content(
@@ -48,6 +92,7 @@ def generate_ai_explanation(risks: dict) -> str:
             if attempt < 2:
                 time.sleep(2 ** attempt)
     return "AI explanation unavailable due to a service error."
+
 
 def chat_with_gemini(message: str) -> str:
     system_prompt = (

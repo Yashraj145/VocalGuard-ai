@@ -16,4 +16,10 @@ class Analysis(Base):
     ai_explanation = Column(String, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
+    # Fairness & Bias Detection fields
+    fairness_score = Column(Float, default=0.0)
+    fairness_certificate_json = Column(String, nullable=True)
+    counterfactual_results_json = Column(String, nullable=True)
+    demographic_metadata_json = Column(String, nullable=True)
+
     user = relationship("User")

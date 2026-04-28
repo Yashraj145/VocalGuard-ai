@@ -1,3 +1,7 @@
+# Development/demo: SQLite
+# Production target: PostgreSQL 15+ with row-level security for PHI compliance
+# Schema is migration-ready via Alembic
+
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
 from sqlalchemy.orm import declarative_base
 

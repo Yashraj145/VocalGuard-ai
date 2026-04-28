@@ -1,8 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Download, ShieldAlert, CheckCircle2 } from 'lucide-react';
+import { ArrowLeft, Download, ShieldAlert, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { apiClient } from '../services/apiClient';
 import ReportCard from '../components/ReportCard';
+import FairnessScoreCard from '../components/FairnessScoreCard';
+import CounterfactualResults from '../components/CounterfactualResults';
+import BiasMetricsPanel from '../components/BiasMetricsPanel';
+import FairnessCertificate from '../components/FairnessCertificate';
+import ConfidenceGuard from '../components/ConfidenceGuard';
 import toast from 'react-hot-toast';
 
 interface AnalysisData {
@@ -12,6 +17,10 @@ interface AnalysisData {
   speech_disorder_score: number;
   ai_explanation: string;
   created_at: string;
+  fairness_score: number | null;
+  fairness_certificate_json: string | null;
+  counterfactual_results_json: string | null;
+  demographic_metadata_json: string | null;
 }
 
 const Results: React.FC = () => {
@@ -62,6 +71,27 @@ const Results: React.FC = () => {
   if (loading) return <div className="p-8 text-center text-gray-400">Loading results...</div>;
   if (!data) return null;
 
+  // Parse fairness JSON data
+  const fairnessCertificate = data.fairness_certificate_json
+    ? JSON.parse(data.fairness_certificate_json)
+    : null;
+
+  const counterfactualData = data.counterfactual_results_json
+    ? JSON.parse(data.counterfactual_results_json)
+    : null;
+
+  const biasFlags = fairnessCertificate?.bias_flags || [];
+  const featureAttributions = fairnessCertificate?.xai_top_features
+    ? fairnessCertificate.xai_top_features.map((f: any) => ({
+        feature: f.feature,
+        value: 0,
+        attribution: f.attribution,
+        category: f.category,
+      }))
+    : [];
+
+  const aggregate = counterfactualData?.aggregate || { fairness_score: 0, max_delta: 0 };
+
   return (
     <div className="w-full flex flex-col space-y-6 pb-20 md:pb-0 animate-fade-in fade-in-up">
       <header className="flex justify-between items-center mb-2">
@@ -81,25 +111,69 @@ const Results: React.FC = () => {
         </button>
       </header>
 
+      {/* Clinician Review Banner — Task 2.2 */}
+      <div className="bg-yellow-900/30 border border-yellow-500/40 rounded-lg p-3 text-yellow-200 text-sm flex items-start gap-2">
+        <AlertTriangle className="w-5 h-5 text-yellow-400 shrink-0 mt-0.5" />
+        <p>
+          <strong>Decision support tool only.</strong> This AI result requires clinician
+          review before any medical action is taken. Not for autonomous diagnosis.
+        </p>
+      </div>
+
+      {/* Confidence / Reliability Banner */}
+      {data.fairness_score != null && (
+        <ConfidenceGuard 
+          fairnessScore={data.fairness_score} 
+          maxDelta={aggregate.max_delta} 
+        />
+      )}
+
       <div>
         <h1 className="text-2xl font-bold font-sans">Analysis Results</h1>
         <p className="text-gray-400 text-sm mt-1">Recorded on {new Date(data.created_at).toLocaleDateString()}</p>
       </div>
 
-      {/* Overview Card */}
-      <div className="bg-surface border border-gray-800 rounded-3xl p-6 shadow-xl relative overflow-hidden">
-        <div className="absolute -top-10 -right-10 w-32 h-32 bg-primary/10 rounded-full blur-3xl"></div>
-        <h2 className="text-lg font-bold mb-4 flex items-center relative z-10">
-          <ShieldAlert className="w-5 h-5 text-primary mr-2" />
-          Risk Assessment
-        </h2>
-        
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 relative z-10">
-          <ReportCard title="Parkinson's" score={data.parkinson_score} />
-          <ReportCard title="Depression" score={data.depression_score} />
-          <ReportCard title="Speech Disorder" score={data.speech_disorder_score} />
+      {/* === HERO: Counterfactual Bias Test Results — Moved ABOVE Risk Scores (Task 2.1) === */}
+      {counterfactualData && counterfactualData.profile_results && (
+        <CounterfactualResults
+          originalScores={counterfactualData.original_scores}
+          profileResults={counterfactualData.profile_results}
+          aggregate={counterfactualData.aggregate}
+        />
+      )}
+
+      {/* Risk Assessment + Fairness Score — Side by Side on Desktop */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Risk Assessment Card */}
+        <div className="bg-surface border border-gray-800 rounded-3xl p-6 shadow-xl relative overflow-hidden">
+          <div className="absolute -top-10 -right-10 w-32 h-32 bg-primary/10 rounded-full blur-3xl"></div>
+          <h2 className="text-lg font-bold mb-4 flex items-center relative z-10">
+            <ShieldAlert className="w-5 h-5 text-primary mr-2" />
+            Risk Assessment
+          </h2>
+          
+          <div className="grid grid-cols-1 gap-4 relative z-10">
+            <ReportCard title="Parkinson's" score={data.parkinson_score} />
+            <ReportCard title="Depression" score={data.depression_score} />
+            <ReportCard title="Speech Disorder" score={data.speech_disorder_score} />
+          </div>
         </div>
+
+        {/* Fairness Score Card */}
+        {data.fairness_score != null && (
+          <FairnessScoreCard
+            fairnessScore={data.fairness_score}
+            biasFlags={biasFlags}
+            equalizedOddsDiff={fairnessCertificate?.equalized_odds_diff}
+            demographicParityDiff={fairnessCertificate?.demographic_parity_diff}
+          />
+        )}
       </div>
+
+      {/* Feature Attribution (XAI) */}
+      {featureAttributions.length > 0 && (
+        <BiasMetricsPanel attributions={featureAttributions} />
+      )}
 
       {/* AI Insight Card */}
       <div className="bg-gradient-to-br from-indigo-900/40 to-purple-900/40 border border-indigo-500/20 rounded-3xl p-6 shadow-xl">
@@ -112,6 +186,16 @@ const Results: React.FC = () => {
              <p key={idx}>{paragraph}</p>
           ))}
         </div>
+      </div>
+
+      {/* Fairness Certificate (JSON) */}
+      {fairnessCertificate && (
+        <FairnessCertificate certificate={fairnessCertificate} />
+      )}
+
+      {/* Disclaimer */}
+      <div className="text-center text-xs text-gray-600 py-4 border-t border-gray-800">
+        For clinician review, not autonomous diagnosis. VocalGuard is a decision support tool.
       </div>
     </div>
   );

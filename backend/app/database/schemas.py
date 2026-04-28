@@ -42,9 +42,24 @@ class AnalysisResponse(BaseModel):
     speech_disorder_score: float
     features_json: str
     ai_explanation: Optional[str]
+    fairness_score: Optional[float] = None
+    fairness_certificate_json: Optional[str] = None
+    counterfactual_results_json: Optional[str] = None
+    demographic_metadata_json: Optional[str] = None
     
     class Config:
         from_attributes = True
 
 class ChatRequest(BaseModel):
     message: str
+
+class DemographicMetadata(BaseModel):
+    """Demographic sidecar — never influences prediction, only audits fairness."""
+    age_group: Optional[str] = None       # e.g., "18-30", "31-50", "51-70", "70+"
+    gender: Optional[str] = None           # e.g., "male", "female", "other"
+    accent_region: Optional[str] = None    # e.g., "north_american", "british", "south_asian"
+
+class SimulationRequest(BaseModel):
+    """Request to re-run a prediction simulating a different demographic."""
+    analysis_id: int
+    target_profile: str                    # Key from DEMOGRAPHIC_PROFILES

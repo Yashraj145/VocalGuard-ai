@@ -61,6 +61,10 @@ async def get_history(
             "speech_disorder_score": a.speech_disorder_score,
             "ai_explanation": a.ai_explanation,
             "created_at": str(a.created_at),
+            "fairness_score": a.fairness_score,
+            "fairness_certificate_json": a.fairness_certificate_json,
+            "counterfactual_results_json": a.counterfactual_results_json,
+            "demographic_metadata_json": a.demographic_metadata_json,
         }
         for a in analyses
     ]

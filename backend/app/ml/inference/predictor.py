@@ -44,12 +44,12 @@ def _load_models():
         if os.path.exists(path):
             try:
                 _models[name] = joblib.load(path)
-                print(f"✅ Loaded {name} model from {path}")
+                print(f"[OK] Loaded {name} model from {path}")
             except Exception as e:
-                print(f"⚠️ Failed to load {name} model: {e}")
+                print(f"[WARN] Failed to load {name} model: {e}")
                 _models[name] = None
         else:
-            print(f"⚠️ {name} model not found at {path} — using heuristic fallback")
+            print(f"[WARN] {name} model not found at {path} - using heuristic fallback")
     
     _models_loaded = True
 

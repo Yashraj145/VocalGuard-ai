@@ -38,7 +38,7 @@ const SideNavBar: React.FC<SideNavBarProps> = ({ activeTab, setActiveTab }) => {
         ))}
       </ul>
       <div className="mt-auto pt-4 border-t border-border text-textSecondary text-sm text-center">
-        <p>&copy; 2024 VocalGuard. All rights reserved.</p>
+        <p>&copy; {new Date().getFullYear()} VocalGuard. All rights reserved.</p>
       </div>
     </nav>
   );
